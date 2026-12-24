@@ -201,6 +201,33 @@ h3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--
 @media (prefers-color-scheme: dark){ .il{background:rgba(18,32,47,.7)} }
 .lane,.rep .it{border-radius:14px}
 .badge{background:rgba(43,125,233,.08)}
+
+/* ===== voice input ===== */
+.vwrap{display:flex;gap:6px;align-items:center;flex:1;min-width:0}
+.vwrap > input,.vwrap > textarea{flex:1;min-width:0;width:100%}
+button.mic{flex:none;width:40px;height:40px;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--accent)}
+ul.list button.mic{width:32px;height:32px}
+button.mic.on{background:#e5484d;border-color:#c73b40;color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.5)}100%{box-shadow:0 0 0 10px rgba(229,72,77,0)}}
+#ask{border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:18px;width:min(420px,92vw);box-shadow:var(--shadow)}
+#ask::backdrop{background:rgba(10,25,45,.4)}
+#ask .btns{justify-content:flex-end;margin-bottom:0}
+#b-ai{background:linear-gradient(180deg,#a86bea,#8a47d4);border-color:#7738bd;color:#fff}
+#ai{border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:18px;width:min(460px,92vw);box-shadow:var(--shadow)}
+#ai::backdrop{background:rgba(10,25,45,.4)}
+#ai label{display:block;font-weight:600;margin-top:10px}
+#ai input[type=password],#ai input[type=text]{width:100%;font-weight:400}
+#ai .btns{justify-content:flex-end;margin-bottom:0}
+#ai .btns .ghost{margin-right:auto}
+#ai-note{font-size:13px;color:var(--warn);min-height:20px;margin-top:6px;overflow-wrap:anywhere}
+#pick{border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:18px;width:min(440px,92vw);box-shadow:var(--shadow)}
+#pick::backdrop{background:rgba(10,25,45,.4)}
+#pick h2{margin-bottom:10px}
+#pick-list button{text-align:left;padding:12px 14px}
+#pick-list small{display:block;color:var(--muted);font-weight:400}
+#pick .btns{justify-content:flex-end;margin-bottom:0}
+#vmsg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:90vw;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:9}
+#vmsg:empty{display:none}
 </style>
 </head>
 <body>
@@ -209,6 +236,7 @@ h3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--
   <div class="brand"><h1 id="h1">Concept Map Lab</h1><span class="tag" data-i18n="tagline"></span></div>
   <div class="fq" id="hfq"></div>
   <button id="b-lang" title="中文 / English"></button>
+  <button id="b-ai" data-i18n="ai"></button>
   <button id="b-sample" data-i18n="sample"></button>
   <button id="b-import" data-i18n="import"></button>
   <button id="b-new" data-i18n="new"></button>
@@ -230,6 +258,38 @@ h3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--
     <svg id="map" role="img" aria-label="Concept map"></svg>
   </section>
 </main>
+
+<dialog id="ask">
+  <form method="dialog">
+    <label for="ask-in" id="ask-msg"></label>
+    <div class="row"><input id="ask-in" type="text" autocomplete="off"></div>
+    <div class="btns"><button value="" formnovalidate id="ask-no" type="button"></button><button value="ok" class="primary" id="ask-ok"></button></div>
+    <div id="ask-note" role="status"></div>
+  </form>
+</dialog>
+<div id="vmsg" role="status"></div>
+
+<dialog id="pick">
+  <h2 data-i18n="pickTitle"></h2>
+  <div class="stack" id="pick-list"></div>
+  <div class="btns"><button type="button" id="pick-no" data-i18n="cancel"></button></div>
+</dialog>
+
+<dialog id="ai">
+  <form id="f-ai">
+    <h2 data-i18n="ai"></h2>
+    <p class="hint" data-i18n="aiSub"></p>
+    <label for="ai-focus" data-i18n="focusLabel"></label>
+    <div class="row"><input id="ai-focus" type="text" autocomplete="off" required></div>
+    <label for="ai-key">API key <span class="badge" id="ai-provider"></span></label>
+    <div class="row"><input id="ai-key" type="password" autocomplete="off" required></div>
+    <label for="ai-model" data-i18n="aiModel"></label>
+    <div class="row"><input id="ai-model" type="text" autocomplete="off" spellcheck="false" data-novoice></div>
+    <p class="hint" data-i18n="aiPrivacy" style="margin-top:8px"></p>
+    <div id="ai-note" role="status"></div>
+    <div class="btns"><button type="button" class="ghost" id="ai-forget" data-i18n="aiForget"></button><button type="button" id="ai-no" data-i18n="cancel"></button><button class="primary" id="ai-go"></button></div>
+  </form>
+</dialog>
 
 <script>
 "use strict";
@@ -318,6 +378,24 @@ const D = {
   pSample:["Replace the current map with the sample?","要用範例取代目前的概念圖嗎？"], pBad:["That file isn't a valid concept-map JSON.","這不是有效的概念圖 JSON 檔。"],
   emptyMap1:["Your concept map will appear here.","你的概念圖會顯示在這裡。"], emptyMap2:["Add concepts in step 1, or load the sample.","請在第 1 步新增概念，或載入範例。"],
   mdTitle:["# Concept map","# 概念圖"], mdFocus:["**Focus question:**","**焦點問題：**"], mdNone:["(none)","（無）"], mdProps:["Propositions:","命題："], mdUn:["## Unsorted","## 未分群"], mdCross:["## Cross-links","## 交叉連結"], mdRev:["## Review","## 檢視"],
+  mic:["Voice input","語音輸入"], micStop:["Stop listening","停止聆聽"], ok:["OK","確定"], cancel:["Cancel","取消"],
+  micDenied:["Microphone blocked. Allow it in your browser settings.","麥克風被封鎖，請在瀏覽器設定中允許使用。"],
+  micNone:["Didn't catch that. Tap the mic and try again.","沒有聽到聲音，請再按一次麥克風。"],
+  micFail:["Voice input isn't available right now (check the network, or try Chrome or Safari).","目前無法語音辨識（請確認網路，或改用 Chrome／Safari 開啟）。"],
+  ai:["⚡ One-click","⚡ 一鍵完成"],
+  aiSub:["Enter a focus question and AI drafts all five steps. Treat it as a first draft and revise it.","輸入焦點問題，AI 會一次完成五個步驟。結果是草稿，請再自行修改。"],
+  aiModel:["Model (leave blank for default)","模型（留空用預設）"],
+  aiPrivacy:["The key is stored only in this browser and sent only to the AI provider. Don't use it on a shared computer, and don't type personal data.","金鑰只存在這個瀏覽器，只會傳給該 AI 服務商。公用電腦請勿儲存，焦點問題請勿輸入個資。"],
+  aiForget:["Forget key","清除金鑰"], aiForgot:["Key removed from this browser.","已從這個瀏覽器清除金鑰。"],
+  aiGo:["Generate","開始產生"], aiBusy:["Generating… (up to a minute)","產生中…（約需一分鐘內）"],
+  aiReplace:["Replace the current map with the AI draft? (export it first to keep a copy)","要用 AI 草稿取代目前的概念圖嗎？（可先匯出備份）"],
+  aiBadKey:["The API key was rejected. Check that it was copied in full.","API key 被拒絕，請確認有完整複製。"],
+  aiQuota:["Quota or rate limit reached. Try again later or check your plan.","額度或頻率已達上限，請稍後再試或檢查方案。"],
+  aiNoModel:["That model isn't available. Clear the model field or enter another name.","找不到這個模型，請清空模型欄位或改填其他名稱。"],
+  aiNet:["Couldn't reach the AI service. Check the network.","連不上 AI 服務，請檢查網路。"],
+  aiBad:["The AI reply couldn't be read. Please try again.","AI 回覆格式無法讀取，請再試一次。"],
+  aiErr:["The AI service returned an error: ","AI 服務回傳錯誤："],
+  pickTitle:["Choose a sample","選擇範例"],
   iCore:["core","核心"], iKey:["key","關鍵"], iSleep:["Sleep","睡眠"], iMorning:["Morning routine","早晨流程"], iLeads:["leads to","導致"], iCrossL:["cross-link","交叉連結"], iRain:["Rainy weather","下雨天"], iTyph:["Typhoon day: bus 40 min late","颱風天：公車晚 40 分鐘"]
 };
 const t = (k, ...a) => { const e = D[k]; if (!e) return k; const v = e[lang === "zh" ? 1 : 0]; return typeof v === "function" ? v(...a) : v; };
@@ -407,7 +485,9 @@ function groupedOptions(list, selectedId){
 }
 
 function renderPanel(){
+  stopVoice();
   $("#panel").innerHTML = [null, step1, step2, step3, step4, step5, step6][S.step]();
+  addMics($("#panel"));
   if (S.step === 3 || S.step === 4) fillTo();
 }
 
@@ -811,15 +891,16 @@ svgEl.addEventListener("pointerdown", e => {
   } else if (g){
     const c = C_(g.dataset.node), p = svgPoint(e), cp = P(c);
     dragging = {mode: "node", id: c.id, dx: p.x - cp.x, dy: p.y - cp.y, moved: false};
-  } else if (VB){
-    dragging = {mode: "pan", sx: e.clientX, sy: e.clientY, vb: {...VB}, moved: false};
-  } else return;
+  } else {
+    dragging = {mode: "pan", sx: e.clientX, sy: e.clientY, vb: VB && {...VB}, moved: false};
+  }
   svgEl.setPointerCapture(e.pointerId);
 });
 svgEl.addEventListener("pointermove", e => {
   if (!dragging) return;
   if (dragging.mode === "link"){ const p = svgPoint(e); tmp.setAttribute("x2", p.x); tmp.setAttribute("y2", p.y); }
   else if (dragging.mode === "pan"){
+    if (!dragging.vb) return;
     const k = svgEl.getScreenCTM().a;
     VB.x = dragging.vb.x - (e.clientX - dragging.sx) / k; VB.y = dragging.vb.y - (e.clientY - dragging.sy) / k;
     dragging.moved = true; svgEl.setAttribute("viewBox", `${VB.x} ${VB.y} ${VB.w} ${VB.h}`);
@@ -831,22 +912,41 @@ svgEl.addEventListener("pointermove", e => {
     if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderMap(true); });
   }
 });
-const endDrag = e => {
+/* double-click / double-tap: detected here because re-rendering on the first click swallows the native dblclick */
+let lastTap = null;
+function tapped(id, e){
+  const now = Date.now(), twice = lastTap && lastTap.id === id && now - lastTap.at < 450 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24;
+  lastTap = twice ? null : {id, at: now, x: e.clientX, y: e.clientY};
+  if (twice){ const p = svgPoint(e); setTimeout(() => editAt(id, p), 0); }
+  return twice;
+}
+async function editAt(id, p){
+  if (id){
+    const c = C_(id); if (!c) return;
+    const v = await ask(t("pRename"), c.label);
+    if (v && v.trim()){ c.label = v.trim(); save(); renderAll(); }
+  } else {
+    const v = await ask(t("pNew"));
+    if (v && addConcept(v)){ const c = S.concepts[S.concepts.length - 1]; c.px = Math.round(p.x); c.py = Math.round(p.y); save(); renderAll(); }
+  }
+}
+const endDrag = async e => {
   if (!dragging) return;
   const d = dragging; dragging = null;
   if (d.mode === "link"){
     tmp?.remove(); tmp = null;
     const tg = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-node]"), to = tg?.dataset.node;
     if (to && to !== d.id){
-      const ph = prompt(t("pLink", C_(d.id).label, C_(to).label), t("pLinkDef"));
+      const ph = await ask(t("pLink", C_(d.id).label, C_(to).label), t("pLinkDef"));
       if (ph && ph.trim()){ S.links.push({id: uid(), from: d.id, to, phrase: ph.trim()}); save(); renderAll(); }
     }
   } else if (d.mode === "node"){
     if (d.moved){ save(); renderMap(false); }
-    else { selected = selected === d.id ? null : d.id; renderMap(true); }
+    else if (!(e.type === "pointerup" && tapped(d.id, e))){ selected = selected === d.id ? null : d.id; renderMap(true); }
   } else {
+    if (!d.moved && e.type === "pointerup") tapped(null, e);
     if (!d.moved && selected) selected = null;
-    renderMap(true);
+    if (VB) renderMap(true);
   }
 };
 svgEl.addEventListener("pointerup", endDrag);
@@ -857,16 +957,6 @@ svgEl.addEventListener("wheel", e => {
   VB = {x: p.x - (p.x - VB.x) * f, y: p.y - (p.y - VB.y) * f, w: VB.w * f, h: VB.h * f};
   renderMap(true);
 }, {passive: false});
-svgEl.addEventListener("dblclick", e => {
-  const g = e.target.closest("[data-node]");
-  if (g){
-    const c = C_(g.dataset.node), v = prompt(t("pRename"), c.label);
-    if (v && v.trim()){ c.label = v.trim(); save(); renderAll(); }
-  } else {
-    const p = svgPoint(e), v = prompt(t("pNew"));
-    if (v && addConcept(v)){ const c = S.concepts[S.concepts.length - 1]; c.px = Math.round(p.x); c.py = Math.round(p.y); save(); renderAll(); }
-  }
-});
 svgEl.addEventListener("contextmenu", e => {
   const g = e.target.closest("[data-node]"); if (!g) return;
   e.preventDefault();
@@ -975,7 +1065,7 @@ $("#file").onchange = e => {
   r.onload = () => { try { const j = JSON.parse(r.result); if (!j.concepts) throw 0; S = Object.assign(blank(), j); VB = null; selected = null; save(); renderAll(); } catch(_){ alert(t("pBad")); } };
   r.readAsText(f); e.target.value = "";
 };
-$("#b-sample").onclick = () => { if (S.concepts.length && !confirm(t("pSample"))) return; S = sample(); VB = null; selected = null; save(); renderAll(); };
+$("#b-sample").onclick = () => openSamples();
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => renderMap(true));
 
 /* ---------- export ---------- */
@@ -1014,32 +1104,252 @@ function toMarkdown(){
   return Ln.join("\n");
 }
 
-/* ---------- sample (follows the current language) ---------- */
-function sample(){
-  const st = blank();
-  st.focus = L("Why do students arrive late to school, and what can we do about it?", "為什麼學生會遲到？我們能做什麼？");
-  const cl = {};
-  [["P","Problem","問題"],["H","Home","家庭"],["T","Transport","交通"],["S","School","學校"]].forEach(([key,en,zh],i) => {
-    const k = {id: uid(), name: L(en, zh), color: PALETTE[i]}; st.clusters.push(k); cl[key] = k.id; });
-  const co = {};
-  [["late","Late arrival","遲到","P",1,5],["loss","Learning loss","學習損失","P",2,3],
+/* ---------- samples (follow the current language) ---------- */
+// concepts: [key, en, zh, cluster, level, rank] · links: [from, en, zh, to] · examples: [concept, en, zh]
+const SAMPLES = [
+  { title:["Why are students late?","學生為什麼會遲到？"], tag:["School management","校務經營"],
+    pos:{late:[500,260], loss:[500,100], morn:[220,260], sleep:[-30,180], work:[-30,340], bus:[780,260], dist:[1020,180], rain:[1020,340], bf:[220,480], pol:[500,480], start:[780,480]},
+    focus:["Why do students arrive late to school, and what can we do about it?", "為什麼學生會遲到？我們能做什麼？"],
+    clusters:[["P","Problem","問題"],["H","Home","家庭"],["T","Transport","交通"],["S","School","學校"]],
+    concepts:[["late","Late arrival","遲到","P",1,5],["loss","Learning loss","學習損失","P",2,3],
    ["sleep","Sleep","睡眠","H",2,4],["morn","Morning routine","早晨流程","H",2,5],["work","Parent work schedule","家長工作時間","H",3,3],
    ["dist","Distance to school","通學距離","T",2,4],["bus","Bus timetable","公車時刻表","T",2,4],["rain","Rainy weather","下雨天","T",3,2],
    ["start","School start time","上課時間","S",2,4],["pol","Late policy","遲到規定","S",2,3],["bf","Breakfast program","早餐計畫","S",3,3]
-  ].forEach(([key,en,zh,k,level,rank]) => { const c = {id: uid(), label: L(en, zh), rank, cluster: cl[k], level}; co[key] = c.id; st.concepts.push(c); });
-  const lk = (a,en,zh,b) => st.links.push({id: uid(), from: co[a], to: co[b], phrase: L(en, zh)});
-  lk("late","leads to","導致","loss");
-  lk("sleep","determines the pace of","決定節奏","morn"); lk("work","sets the time of","決定時間點","morn");
-  lk("dist","constrains","限制","bus"); lk("rain","delays","延誤","bus");
-  lk("start","defines lateness under","定義遲到","pol");
-  lk("morn","determines","決定","late"); lk("bus","causes","造成","late");
-  lk("start","must align with","必須配合","bus"); lk("bf","simplifies","簡化","morn");
-  lk("pol","aims to reduce","旨在減少","late");
-  const ex = (c,en,zh) => st.examples.push({id: uid(), concept: co[c], text: L(en, zh)});
-  ex("rain","Typhoon day: bus 40 min late","颱風天：公車晚 40 分鐘"); ex("work","Single parent leaves at 6:30","單親家長 6:30 出門");
-  ex("bf","Free breakfast at 7:30","7:30 免費早餐"); ex("pol","3 lates = call home","遲到 3 次＝電話聯絡家長");
+  ],
+    links:[["late","leads to","導致","loss"],
+      ["sleep","determines the pace of","決定節奏","morn"],
+      ["work","sets the time of","決定時間點","morn"],
+      ["dist","constrains","限制","bus"],
+      ["rain","delays","延誤","bus"],
+      ["start","defines lateness under","定義遲到","pol"],
+      ["morn","determines","決定","late"],
+      ["bus","causes","造成","late"],
+      ["start","must align with","必須配合","bus"],
+      ["bf","simplifies","簡化","morn"],
+      ["pol","aims to reduce","旨在減少","late"]],
+    examples:[["rain","Typhoon day: bus 40 min late","颱風天：公車晚 40 分鐘"],
+      ["work","Single parent leaves at 6:30","單親家長 6:30 出門"],
+      ["bf","Free breakfast at 7:30","7:30 免費早餐"],
+      ["pol","3 lates = call home","遲到 3 次＝電話聯絡家長"]]},
+
+  { title:["Helping students manage emotions","如何幫助學生管理情緒？"], tag:["Social-emotional learning (SEL)","社會情緒學習（SEL）"],
+    pos:{emo:[560,60], aware:[560,200], word:[430,360], calm:[750,360], listen:[-110,200], model:[120,200], lesson:[120,360], rule:[1230,200], safe:[1010,200], corner:[1010,360]},
+    focus:["How can we help students manage their emotions?","我們如何幫助學生管理情緒？"],
+    clusters:[["S","Student","學生"],["T","Teacher","教師"],["E","Environment","環境"]],
+    concepts:[["emo","Emotion management","情緒管理","S",1,5],["aware","Self-awareness","自我覺察","S",2,5],["word","Feeling words","情緒詞彙","S",3,4],["calm","Calming strategies","冷靜策略","S",3,4],
+      ["model","Teacher modeling","教師示範","T",2,4],["lesson","SEL lessons","SEL 課程","T",2,4],["listen","Listening","傾聽","T",3,3],
+      ["safe","Psychological safety","心理安全感","E",2,5],["corner","Calm corner","冷靜角","E",3,3],["rule","Class agreements","班級約定","E",3,3]],
+    links:[["emo","begins with","始於","aware"],["aware","is expressed through","透過其表達","word"],["emo","relies on","需要","calm"],
+      ["model","shows how to use","示範運用","lesson"],["listen","supports","支持","model"],
+      ["rule","builds","建立","safe"],["safe","is extended by","延伸為","corner"],
+      ["lesson","teaches","教導","word"],["corner","gives space to practice","提供練習空間給","calm"],["safe","encourages","鼓勵","aware"]],
+    examples:[["word","\"I feel frustrated\"","「我覺得很挫折」"],["calm","Three deep breaths","深呼吸三次"],["rule","No laughing at feelings","不嘲笑別人的感受"],["listen","5-minute morning circle","晨間圍圈 5 分鐘"]]},
+
+  { title:["How do plants make food?","植物如何製造養分？"], tag:["Science class","自然課"],
+    pos:{photo:[500,220], leaf:[500,400], chl:[730,400], light:[120,70], water:[120,220], co2:[120,370], root:[-100,220], sugar:[880,120], starch:[1110,120], o2:[880,310]},
+    focus:["How do plants make their own food?","植物如何製造自己需要的養分？"],
+    clusters:[["P","Process","作用"],["I","Raw materials","原料"],["O","Products","產物"]],
+    concepts:[["photo","Photosynthesis","光合作用","P",1,5],["leaf","Leaf","葉子","P",2,4],["chl","Chloroplast","葉綠體","P",3,5],
+      ["light","Sunlight","陽光","I",2,5],["water","Water","水","I",2,4],["co2","Carbon dioxide","二氧化碳","I",2,4],["root","Root","根","I",3,3],
+      ["sugar","Glucose","葡萄糖","O",2,5],["o2","Oxygen","氧氣","O",2,4],["starch","Starch","澱粉","O",3,3]],
+    links:[["photo","takes place in","發生於","leaf"],["leaf","contains","含有","chl"],["root","absorbs","吸收","water"],["sugar","is stored as","儲存為","starch"],
+      ["light","powers","提供能量給","photo"],["water","is used in","用於","photo"],["co2","is used in","用於","photo"],
+      ["photo","produces","製造","sugar"],["photo","releases","釋放","o2"]],
+    examples:[["starch","Sweet potato","地瓜"],["leaf","Banyan leaf","榕樹葉"],["o2","Bubbles on waterweed","水草冒出的氣泡"]]}
+];
+function sample(n = 0){
+  const d = SAMPLES[n], st = blank(), cl = {}, co = {};
+  st.focus = L(...d.focus);
+  d.clusters.forEach(([key,en,zh], i) => { const k = {id: uid(), name: L(en, zh), color: PALETTE[i]}; st.clusters.push(k); cl[key] = k.id; });
+  d.concepts.forEach(([key,en,zh,k,level,rank]) => { const c = {id: uid(), label: L(en, zh), rank, cluster: cl[k], level, px: d.pos[key][0], py: d.pos[key][1]}; co[key] = c.id; st.concepts.push(c); });
+  d.links.forEach(([a,en,zh,b]) => st.links.push({id: uid(), from: co[a], to: co[b], phrase: L(en, zh)}));
+  d.examples.forEach(([c,en,zh]) => st.examples.push({id: uid(), concept: co[c], text: L(en, zh)}));
   st.step = 1; return st;
 }
+function openSamples(){
+  stopVoice();
+  $("#pick-list").innerHTML = SAMPLES.map((d, i) => `<button type="button" data-sample="${i}">${i + 1}. ${esc(L(...d.title))}<small>${esc(L(...d.tag))}</small></button>`).join("");
+  $("#pick").showModal();
+}
+$("#pick-no").onclick = () => $("#pick").close();
+$("#pick-list").onclick = e => {
+  const b = e.target.closest("[data-sample]"); if (!b) return;
+  if (S.concepts.length && !confirm(t("pSample"))) return;
+  S = sample(+b.dataset.sample); VB = null; selected = null; save(); renderAll(); $("#pick").close();
+};
+
+/* ---------- voice input (Web Speech API) ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const MIC_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></svg>';
+let voice = null, vtimer = 0;   // voice = {rec, btn}
+
+function voiceMsg(text){
+  const box = $("dialog[open] [role=status]") || $("#vmsg");
+  box.textContent = text; clearTimeout(vtimer); vtimer = setTimeout(() => box.textContent = "", 4000);
+}
+function setMic(btn, on){
+  btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on);
+  btn.title = on ? t("micStop") : t("mic"); btn.setAttribute("aria-label", btn.title);
+}
+function stopVoice(){
+  if (!voice) return;
+  const v = voice; voice = null;
+  setMic(v.btn, false); v.rec.onresult = v.rec.onerror = v.rec.onend = null; v.rec.abort();
+}
+function startVoice(el, btn){
+  stopVoice();
+  const rec = new SR(), multi = el.tagName === "TEXTAREA";
+  rec.lang = lang === "zh" ? "zh-TW" : "en-US";
+  rec.interimResults = true; rec.continuous = multi;
+  const base = multi && el.value.trim() ? el.value.replace(/\s+$/, "") + "\n" : "";
+  rec.onresult = e => {
+    const parts = [...e.results].map(r => r[0].transcript.trim().replace(/[。.]$/, "")).filter(Boolean);
+    if (!parts.length) return;
+    el.value = base + parts.join(multi ? "\n" : " ");
+    el.dispatchEvent(new Event("input", {bubbles: true}));
+    // inline name fields save on "change"
+    if (el.dataset.f && e.results[e.results.length - 1].isFinal) el.dispatchEvent(new Event("change", {bubbles: true}));
+  };
+  rec.onerror = e => {
+    if (e.error === "aborted") return;
+    voiceMsg(t(e.error === "not-allowed" || e.error === "service-not-allowed" ? "micDenied" : e.error === "no-speech" ? "micNone" : "micFail"));
+  };
+  rec.onend = () => { if (voice && voice.rec === rec){ voice = null; setMic(btn, false); } };
+  voice = {rec, btn}; setMic(btn, true);
+  try { rec.start(); } catch(_){ stopVoice(); voiceMsg(t("micFail")); }
+}
+function addMics(root){
+  if (!SR) return;   // browser without speech recognition: keep plain inputs
+  root.querySelectorAll('input[type=text]:not([data-novoice]), input:not([type]), textarea').forEach(el => {
+    if (el.parentElement.classList.contains("vwrap")){ setMic(el.nextElementSibling, false); return; }
+    const wrap = document.createElement("span"), btn = document.createElement("button");
+    wrap.className = "vwrap" + (el.classList.contains("grow") ? " grow" : "");
+    btn.type = "button"; btn.className = "mic"; btn.innerHTML = MIC_SVG; setMic(btn, false);
+    btn.onclick = () => { if (voice && voice.btn === btn) voice.rec.stop(); else startVoice(el, btn); };
+    el.replaceWith(wrap); wrap.append(el, btn);
+  });
+}
+
+/* ---------- text dialog (replaces prompt(), so it can take voice) ---------- */
+function ask(message, value = ""){
+  const dlg = $("#ask"), input = $("#ask-in");
+  if (dlg.open) return Promise.resolve(null);
+  stopVoice();
+  $("#ask-msg").textContent = message; input.value = value; $("#ask-note").textContent = "";
+  $("#ask-ok").textContent = t("ok"); $("#ask-no").textContent = t("cancel");
+  dlg.returnValue = ""; addMics(dlg); dlg.showModal(); input.select();
+  return new Promise(done => dlg.addEventListener("close", () => { stopVoice(); done(dlg.returnValue === "ok" ? input.value : null); }, {once: true}));
+}
+$("#ask-no").onclick = () => $("#ask").close("");
+
+/* ---------- one-click AI draft ---------- */
+const AKEY = "conceptMapLab.apiKey", AMODEL = "conceptMapLab.model.";
+const AI = {
+  gemini:{name:"Gemini", model:"gemini-3.8-flash"},
+  openai:{name:"OpenAI", model:"gpt-6.1-terra"},
+  claude:{name:"Claude", model:"claude-sonnet-5-6"}
+};
+const providerOf = k => k.startsWith("sk-ant-") ? "claude" : k.startsWith("sk-") ? "openai" : "gemini";
+let aiRun = null;
+
+function aiPrompt(focus){
+  return `You build concept maps with Novak's five procedures. Focus question: ${JSON.stringify(focus)}
+Write every label in ${lang === "zh" ? "Traditional Chinese (Taiwan usage)" : "English"}.
+Reply with JSON only, no markdown:
+{"clusters":["name"],"concepts":[{"label":"noun or short phrase","rank":1-5,"cluster":"cluster name","level":1-4}],
+"links":[{"from":"concept label","to":"concept label","phrase":"linking words"}],"examples":[{"concept":"concept label","text":"concrete example"}]}
+Rules: 12-18 concepts in 3-4 clusters; level 1 is the most general; each link reads as a true sentence; link concepts inside every cluster and add 3-5 cross-links between clusters; 4-6 short examples.`;
+}
+async function aiCall(key, model, prompt, signal){
+  const p = providerOf(key);
+  const [url, headers, body] = {
+    gemini:() => [`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {"x-goog-api-key": key},
+      {contents:[{parts:[{text: prompt}]}], generationConfig:{responseMimeType:"application/json"}}],
+    openai:() => ["https://api.openai.com/v1/responses", {"Authorization": "Bearer " + key}, {model, input: prompt}],
+    claude:() => ["https://api.anthropic.com/v1/messages", {"x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true"},
+      {model, max_tokens: 8000, messages:[{role:"user", content: prompt}]}]
+  }[p]();
+  let res;
+  try { res = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json", ...headers}, body: JSON.stringify(body), signal}); }
+  catch(e){ if (e.name === "AbortError") throw e; throw new Error(t("aiNet")); }
+  const j = await res.json().catch(() => null);
+  if (!res.ok){
+    const msg = j?.error?.message || String(res.status);
+    if (res.status === 401 || res.status === 403 || /api.?key/i.test(msg)) throw new Error(t("aiBadKey"));
+    if (res.status === 429) throw new Error(t("aiQuota"));
+    if (res.status === 404) throw new Error(t("aiNoModel"));
+    throw new Error(t("aiErr") + msg.slice(0, 200));
+  }
+  if (p === "gemini") return (j?.candidates?.[0]?.content?.parts || []).filter(x => !x.thought).map(x => x.text || "").join("");
+  if (p === "openai") return (j?.output || []).flatMap(o => o.content || []).map(c => c.text || "").join("");
+  return (j?.content || []).map(c => c.text || "").join("");
+}
+function mapFromAI(text, focus){
+  let j;
+  try { j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch(_){ throw new Error(t("aiBad")); }
+  const list = v => Array.isArray(v) ? v : [], str = v => typeof v === "string" ? v.trim() : "";
+  const num = (v, lo, hi, d) => Math.max(lo, Math.min(hi, Math.round(+v) || d));
+  const st = blank(), cl = new Map(), co = new Map();
+  st.focus = focus;
+  const clusterId = name => {
+    if (!name) return null;
+    if (!cl.has(name)){ const k = {id: uid(), name, color: PALETTE[st.clusters.length % PALETTE.length]}; st.clusters.push(k); cl.set(name, k.id); }
+    return cl.get(name);
+  };
+  list(j.clusters).forEach(n => clusterId(str(n)));
+  list(j.concepts).forEach(c => {
+    const label = str(c?.label); if (!label || co.has(label.toLowerCase())) return;
+    const x = {id: uid(), label, rank: num(c.rank, 1, 5, 3), cluster: clusterId(str(c.cluster)), level: num(c.level, 1, 4, 2)};
+    st.concepts.push(x); co.set(label.toLowerCase(), x.id);
+  });
+  if (st.concepts.length < 3) throw new Error(t("aiBad"));
+  const id = v => co.get(str(v).toLowerCase());
+  list(j.links).forEach(l => { const from = id(l?.from), to = id(l?.to), phrase = str(l?.phrase); if (from && to && from !== to && phrase) st.links.push({id: uid(), from, to, phrase}); });
+  list(j.examples).forEach(e => { const concept = id(e?.concept), tx = str(e?.text); if (concept && tx) st.examples.push({id: uid(), concept, text: tx}); });
+  st.step = 6;
+  return st;
+}
+function aiSync(){
+  const key = $("#ai-key").value.trim(), p = providerOf(key);
+  $("#ai-provider").textContent = key ? AI[p].name : "Gemini / OpenAI / Claude";
+  $("#ai-model").placeholder = key ? AI[p].model : "";
+}
+function aiBusy(on){
+  $("#ai-go").disabled = on; $("#ai-go").textContent = t(on ? "aiBusy" : "aiGo");
+  ["#ai-focus", "#ai-key", "#ai-model", "#ai-forget"].forEach(q => $(q).disabled = on);
+}
+$("#b-ai").onclick = () => {
+  stopVoice();
+  $("#ai-focus").value = S.focus || "";
+  try { $("#ai-key").value = localStorage.getItem(AKEY) || ""; $("#ai-model").value = localStorage.getItem(AMODEL + providerOf($("#ai-key").value)) || ""; } catch(_){}
+  $("#ai-note").textContent = ""; aiBusy(false); aiSync(); addMics($("#ai")); $("#ai").showModal();
+};
+$("#ai-key").oninput = () => { $("#ai-model").value = ""; aiSync(); };
+$("#ai-no").onclick = () => $("#ai").close();
+$("#ai").addEventListener("close", () => { stopVoice(); aiRun?.abort(); });
+$("#ai-forget").onclick = () => {
+  try { localStorage.removeItem(AKEY); } catch(_){}
+  $("#ai-key").value = ""; $("#ai-model").value = ""; aiSync(); $("#ai-note").textContent = t("aiForgot");
+};
+$("#f-ai").onsubmit = async e => {
+  e.preventDefault(); stopVoice();
+  const focus = $("#ai-focus").value.trim(), key = $("#ai-key").value.trim(), custom = $("#ai-model").value.trim();
+  if (!focus || !key || aiRun) return;
+  if (S.concepts.length && !confirm(t("aiReplace"))) return;
+  const p = providerOf(key);
+  try { localStorage.setItem(AKEY, key); localStorage.setItem(AMODEL + p, custom); } catch(_){}
+  const run = aiRun = new AbortController(), timer = setTimeout(() => run.abort("timeout"), 120000);
+  $("#ai-note").textContent = ""; aiBusy(true);
+  try {
+    const st = mapFromAI(await aiCall(key, custom || AI[p].model, aiPrompt(focus), run.signal), focus);
+    if (run.signal.aborted) return;
+    S = st; VB = null; selected = null; save(); renderAll(); $("#ai").close();
+  } catch(err){
+    $("#ai-note").textContent = run.signal.aborted ? (run.signal.reason === "timeout" ? t("aiNet") : "") : err.message;
+  } finally {
+    clearTimeout(timer); if (aiRun === run){ aiRun = null; aiBusy(false); }
+  }
+};
 
 applyStatic();
 renderAll();
